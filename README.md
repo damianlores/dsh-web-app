@@ -61,7 +61,7 @@ in the terminal that started it, or stop the server (tray menu) and launch via t
   DSH 0.2.2-rc.1. GNOME needs an AppIndicator/KStatusNotifierItem extension.
 - **Firefox**
 - The **DeepSeek Harness CLI**: `dsh` must be on `PATH` and `dsh --version` must work.
-  Install it separately, for example system-wide with npm:
+  Install it separately, for example system-wide with npm:  
   `sudo npm install -g @deepseek-ai/dsh`.
 - Python3 with PyGObject, GTK 3 and an AppIndicator typelib
   (`AyatanaAppIndicator3` or `AppIndicator3`).
@@ -81,7 +81,7 @@ then `AppIndicator3`.
 ## Install
 
 ```bash
-git clone <this-repo-url> dsh-web-app
+git clone https://github.com/damianlores/dsh-web-app.git
 cd dsh-web-app
 ./install.sh
 ```

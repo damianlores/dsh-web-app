@@ -8,13 +8,12 @@ runs its local web server for you, and makes the browser UI feel like a standalo
 - a dedicated **Firefox window** with tabs, address bar and bookmarks bar hidden;
 - its own **application menu entry, icon and taskbar entry** ("DeepSeek Harness");
 - a **system tray indicator** that shows whether the local server is running and lets you
-  open the app, stop the server, or show its log.
-
-## What this actually is (and is not)
+  open the app, stop the server, or show its log.  
 
 DeepSeek Harness ships a browser UI served by `dsh web` — by default on
-`http://127.0.0.1:3080`. There is no Electron app here. This project is four small pieces
-glued around that fact:
+`http://127.0.0.1:3080`.  
+
+No Electron app, the project is built upon:  
 
 1. **A launcher** (`bin/dsh-web-launch`, bash) that checks whether the port is already
    listening. If not, it starts `dsh web --no-open` detached, waits for the line
@@ -64,27 +63,20 @@ in the terminal that started it, or stop the server (tray menu) and launch via t
 - The **DeepSeek Harness CLI**: `dsh` must be on `PATH` and `dsh --version` must work.
   Install it separately, for example system-wide with npm:
   `sudo npm install -g @deepseek-ai/dsh`.
-  If npm reports that install scripts were blocked, re-run with the `--allow-scripts=...`
-  list npm suggests.
-- For the tray: Python 3 with PyGObject, GTK 3 and an AppIndicator typelib
+- Python3 with PyGObject, GTK 3 and an AppIndicator typelib
   (`AyatanaAppIndicator3` or `AppIndicator3`).
 - Optional: `ss` (iproute2) and `pgrep` (procps) for the tray's *Stop server* action;
   `xdg-open` for *Show server log*; `notify-send` or `zenity` for launcher error
   notifications.
 
-Arch (verified on CachyOS):
+Arch:
 
 ```bash
 sudo pacman -S firefox python-gobject gtk3 libappindicator
 ```
 
 Debian/Ubuntu and Fedora package names differ; the tray tries `AyatanaAppIndicator3` first,
-then `AppIndicator3`. A quick check:
-
-```bash
-python3 -c 'import gi; gi.require_version("Gtk","3.0"); gi.require_version("AyatanaAppIndicator3","0.1")'
-# or replace AyatanaAppIndicator3 with AppIndicator3
-```
+then `AppIndicator3`.
 
 ## Install
 
@@ -93,6 +85,8 @@ git clone <this-repo-url> dsh-web-app
 cd dsh-web-app
 ./install.sh
 ```
+`install.sh` warns if Firefox, `dsh`, or the Python GTK/AppIndicator bindings are missing, but
+still installs the files.
 
 No root is needed. `install.sh` writes only into your home directory:
 
@@ -112,26 +106,7 @@ After installing:
 
 Then open **DeepSeek Harness** from your application menu (or run
 `~/.local/bin/dsh-web-launch`). The launcher starts the server if it is not running and opens
-the window. The app can be pinned to the task manager (right-click its running entry → Pin).
-On KDE, if the tray icon lands in the hidden-icons flyout, right-click the panel →
-*Configure System Tray* → *Entries* → find **DeepSeek Harness Tray** and set it to
-*Always shown*.
-
-`install.sh` warns if Firefox, `dsh`, or the Python GTK/AppIndicator bindings are missing, but
-still installs the files.
-
-## Usage
-
-**App window:** launching *DeepSeek Harness* starts the server when needed and opens the
-window. Closing the window does not stop the server; it keeps running in the background.
-
-**Tray menu:**
-
-- `Server running on port 3080` / `Server stopped` (status line)
-- `Open DeepSeek Harness` — start the server if needed and open the window
-- `Stop server` — sends SIGTERM to the `dsh web` process group (enabled while running)
-- `Show server log` — opens `~/.local/state/dsh-web/server.log`
-- `Quit tray icon`
+the window. The app can be pinned to the task manager (right-click its running entry → Pin).  
 
 **Commands:**
 
@@ -157,36 +132,6 @@ Environment variables (export them in your desktop session — for example in
 | `DSH_WEB_LAUNCHER` | launcher next to the tray script | launcher the tray's *Open* item runs |
 | `DSH_WEB_LAUNCH_DRY` | `0` | dev: print the URL and log path instead of opening Firefox (the server is still started if needed) |
 
-State files:
-
-- `~/.local/state/dsh-web/server.log` — current server run's stdout/stderr (mode 600)
-- `~/.local/state/dsh-web/url` — last launch-token URL (mode 600)
-- `~/.local/share/dsh-web/profile/` — Firefox profile, including the session cookie
-
-## How it works
-
-```text
-click "DeepSeek Harness"
-  └─ dsh-web-launch
-       ├─ port 3080 open?  ── yes → use saved token URL (else log URL, else base URL)
-       └─ no → setsid dsh web --no-open --port 3080 >> server.log
-                 wait for a line "dsh web: http://127.0.0.1:3080/?token=..."
-                 save URL to state/url (mode 600)
-       └─ firefox --profile <profile> --class=dsh-web --new-instance --new-window <url>
-```
-
-- On X11/XWayland, `--class=dsh-web` sets `WM_CLASS=dsh-web`; the desktop entry
-  `StartupWMClass=dsh-web` makes the window its own taskbar entry in KDE.
-- `userChrome.css` hides the tab strip, address bar and bookmarks bar. This uses Firefox's
-  `toolkit.legacyUserProfileCustomizations.stylesheets` preference, which is a long-standing
-  but "unsupported" mechanism — a Firefox update could change the selectors. The window is
-  still a normal Firefox window with a title bar.
-- The tray polls a TCP connection to `127.0.0.1:<port>`. To stop the server it finds the PID
-  listening on the port with `ss -ltnp` (fallback: `pgrep -f`), verifies the process command
-  line mentions `dsh` and `web`, then sends SIGTERM to its process group if it leads one
-  (the launcher starts it with `setsid`), otherwise just to the process.
-- There is no PWA manifest handling, no service worker, no offline mode, no Electron.
-
 ## Security notes
 
 - `dsh web` runs with the permissions of your user and provides a coding agent UI; protect the
@@ -205,8 +150,7 @@ cd dsh-web-app
 ./uninstall.sh --purge   # also removes the Firefox profile and state directory
 ```
 
-The running DSH server is not stopped by the uninstaller; stop it from the tray first, or with
-`pkill -f 'dsh web --no-open'`.
+The running DSH server is not stopped by the uninstaller; stop it first by CLI or with the tray first.
 
 ## Development and tests
 

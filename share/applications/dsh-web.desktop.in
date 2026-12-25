@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=DeepSeek Harness
+GenericName=AI Coding Agent
+Comment=Open the DeepSeek Harness web UI in a dedicated Firefox window
+Exec=@LAUNCHER@
+Icon=dsh-web
+Terminal=false
+Categories=Development;IDE;
+Keywords=dsh;deepseek;harness;ai;
+StartupNotify=true
+StartupWMClass=dsh-web

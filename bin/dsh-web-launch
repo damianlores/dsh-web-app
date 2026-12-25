@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# dsh-web-launch — start the DeepSeek Harness web server if needed, then open
+# its web UI in a dedicated Firefox window (no tabs, address bar or bookmarks).
+set -uo pipefail
+
+PORT="${DSH_WEB_PORT:-3080}"
+BASE_URL="http://127.0.0.1:${PORT}/"
+PROFILE_DIR="${DSH_WEB_PROFILE_DIR:-$HOME/.local/share/dsh-web/profile}"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dsh-web"
+LOG="$STATE_DIR/server.log"
+URL_FILE="$STATE_DIR/url"
+WORKSPACE="${DSH_WEB_WORKSPACE:-$HOME/Documents/deepseek-harness/default-workspace}"
+
+FIREFOX="${DSH_WEB_FIREFOX:-$(command -v firefox || true)}"
+DSH="${DSH_WEB_DSH:-$(command -v dsh || true)}"
+
+# Firefox's --class flag is honoured on X11/XWayland but not on native Wayland.
+# Default to XWayland so the window gets its own taskbar identity ("dsh-web").
+if [ "${DSH_WEB_X11:-1}" = "1" ]; then
+  export MOZ_ENABLE_WAYLAND=0
+fi
+
+mkdir -p "$STATE_DIR" "$PROFILE_DIR" 2>/dev/null || true
+chmod 700 "$STATE_DIR" "$PROFILE_DIR" 2>/dev/null || true
+
+say() { printf 'dsh-web-launch: %s\n' "$*" >&2; }
+
+fail() {
+  say "$1"
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send "DeepSeek Harness" "$1" >/dev/null 2>&1 || true
+  elif command -v zenity >/dev/null 2>&1; then
+    zenity --error --title="DeepSeek Harness" --text="$1" >/dev/null 2>&1 || true
+  fi
+  exit 1
+}
+
+port_open() {
+  (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null
+}
+
+is_our_url() {
+  case "$1" in
+    *":${PORT}/"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+[ -n "$FIREFOX" ] || fail "Firefox was not found on PATH (set DSH_WEB_FIREFOX)."
+
+url=""
+if port_open; then
+  # A server is already listening. Prefer the tokenised URL saved by an earlier
+  # launch, then the most recent one in the log. A stale token is harmless when
+  # the browser profile already holds a valid session cookie.
+  if [ -s "$URL_FILE" ]; then
+    candidate="$(cat "$URL_FILE")"
+    is_our_url "$candidate" && url="$candidate"
+  fi
+  if [ -z "$url" ] && [ -f "$LOG" ]; then
+    candidate="$(sed -n 's/^dsh web: \(http[^ ]*\)$/\1/p' "$LOG" 2>/dev/null | tail -n 1)"
+    is_our_url "$candidate" && url="$candidate"
+  fi
+  [ -n "$url" ] || url="$BASE_URL"
+else
+  [ -n "$DSH" ] || fail "The dsh command was not found on PATH (set DSH_WEB_DSH)."
+  if ! mkdir -p "$WORKSPACE" 2>/dev/null; then
+    say "Warning: could not create workspace $WORKSPACE"
+  fi
+  if ! cd "$WORKSPACE" 2>/dev/null; then
+    say "Warning: could not enter workspace $WORKSPACE; using $HOME"
+    cd "$HOME" || exit 1
+  fi
+
+  (umask 077; : >"$LOG")
+  setsid nohup "$DSH" web --no-open --port "$PORT" >>"$LOG" 2>&1 &
+
+  # Wait for the "dsh web: <authenticated url>" line that carries the launch token.
+  for _ in $(seq 1 120); do
+    candidate="$(sed -n 's/^dsh web: \(http[^ ]*\)$/\1/p' "$LOG" 2>/dev/null | tail -n 1)"
+    if [ -n "$candidate" ] && is_our_url "$candidate"; then
+      url="$candidate"
+      break
+    fi
+    sleep 0.5
+  done
+
+  if [ -n "$url" ]; then
+    (umask 077; printf '%s\n' "$url" >"$URL_FILE")
+  elif port_open; then
+    say "Server started, but its launch URL was not found in the log."
+    url="$BASE_URL"
+  else
+    detail=""
+    if [ -f "$LOG" ]; then
+      detail="$(tail -n 3 "$LOG" 2>/dev/null | sed 's/token=[^ ]*/token=REDACTED/g' | tr '\n' ' ')"
+    fi
+    fail "Could not start the DSH web server on port ${PORT}. ${detail}"
+  fi
+fi
+
+if [ "${DSH_WEB_LAUNCH_DRY:-0}" = "1" ]; then
+  printf 'would open: %s\nserver log: %s\n' "$url" "$LOG"
+  exit 0
+fi
+
+# A separate profile needs its own instance. If this profile is already open,
+# hand the URL to the running instance instead.
+"$FIREFOX" --profile "$PROFILE_DIR" --class=dsh-web --new-instance --new-window "$url" >/dev/null 2>&1 ||
+  "$FIREFOX" --profile "$PROFILE_DIR" --class=dsh-web --new-window "$url" >/dev/null 2>&1

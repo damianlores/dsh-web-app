@@ -1,0 +1,9 @@
+@namespace url("http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul");
+
+/* App-like window: hide tab strip, address bar and bookmarks bar.
+   The title bar stays so the window can still be moved and closed. */
+#TabsToolbar,
+#nav-bar,
+#PersonalToolbar {
+  display: none !important;
+}

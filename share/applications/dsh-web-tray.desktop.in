@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=DeepSeek Harness Tray
+Comment=Shows whether the DSH web server is running and can stop it
+Exec=@TRAY@
+Icon=dsh-web-on
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
